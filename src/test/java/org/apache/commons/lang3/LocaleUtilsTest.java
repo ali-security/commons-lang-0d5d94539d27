@@ -39,6 +39,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Unit tests for {@link LocaleUtils}.
@@ -178,6 +179,22 @@ public class LocaleUtilsTest  {
                 IllegalArgumentException.class,
                 () -> LocaleUtils.toLocale("us_E3"),
                 "Should fail second part not uppercase");
+    }
+
+    /**
+     * Tests that language, country and area codes are restricted to ASCII, as {@link Locale} defines them.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            // FULLWIDTH LATIN SMALL LETTER E and N
+            "\uFF45\uFF4E", "\u00E9\u00E9", "\u00E9\u00E9_GB",
+            // FULLWIDTH LATIN CAPITAL LETTER G and B
+            "en_\uFF27\uFF22", "en_\u00C9\u00C9", "en_\u00C9\u00C9_POSIX", "_\u00C9\u00C9", "_\u00C9\u00C9_POSIX",
+            // ARABIC-INDIC DIGIT ONE, TWO and THREE
+            "en_\u0661\u0662\u0663" })
+    void testToLocaleNonAsciiCodes(final String localeString) {
+        assertThrows(IllegalArgumentException.class, () -> LocaleUtils.toLocale(localeString),
+                "Should fail code not ASCII: " + localeString);
     }
 
     /**
@@ -455,6 +472,16 @@ public class LocaleUtilsTest  {
         assertCountriesByLanguage("de", new String[]{"DE", "CH", "AT", "LU"});
         assertCountriesByLanguage("zz", new String[0]);
         assertCountriesByLanguage("it", new String[]{"IT", "CH"});
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"x", "abcd", "EN", "e1", "en-US", " "})
+    void testCountriesByLanguageDoesNotCacheInvalidLanguageCode(final String languageCode) {
+        assertFalse(LocaleUtils.getLcToLocalesMap().containsKey(languageCode));
+        final int cacheSize = LocaleUtils.getLcToLocalesMap().size();
+        assertTrue(LocaleUtils.countriesByLanguage(languageCode).isEmpty());
+        assertEquals(cacheSize, LocaleUtils.getLcToLocalesMap().size());
+        assertFalse(LocaleUtils.getLcToLocalesMap().containsKey(languageCode));
     }
 
     /**
